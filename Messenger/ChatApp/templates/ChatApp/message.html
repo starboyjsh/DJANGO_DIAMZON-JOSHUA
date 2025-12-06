@@ -1,0 +1,564 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="X-UA-Compatible" content="IE=edge">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Messages</title>
+{% load static %}
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jquery/3.6.0/jquery.min.js"
+integrity="sha512-894YE6QWD5I59HgZOGReFYm4dnWc1Qt5NtvYSaNcOP+u1T9qYdvdihz0P
+PSiiqn/+/3e7Jo4EaG7TubfWGUrMQ==" crossorigin="anonymous"
+referrerpolicy="no-referrer"></script>
+</head>
+<body>
+<div class="parent">
+  <!-- Background decorative elements -->
+  <div class="bg-decoration">
+    <div class="bg-blob bg-blob-1"></div>
+    <div class="bg-blob bg-blob-2"></div>
+    <div class="bg-blob bg-blob-3"></div>
+  </div>
+
+  <div class="child-2">
+    <!-- Header -->
+    <div class="chat-header">
+      <div class="header-content">
+        <div class="header-left">
+          <div class="header-icon">
+            <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"></path>
+            </svg>
+          </div>
+          <div>
+            <h2>Chats</h2>
+            <div class="online-status">
+              <span class="status-dot"></span>
+              <span>Online</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="chat-body-parent">
+      <div class="chat-body" id="tasks">
+        <!-- Chat Messages Container -->
+        <div class="message" id="chatContainer">
+          {% for i in messages %}
+            {% if i.sender != user %}
+              <!-- Received Message -->
+              <div class="message-wrapper message-received">
+                <div class="receive">
+                  <p>{{i.message}}</p>
+                  <span class="sender-name">— {{i.sender}}</span>
+                </div>
+              </div>
+            {% else %}
+              <!-- Sent Message -->
+              <div class="message-wrapper message-sent">
+                <div class="send">
+                  <p>{{i.message}}</p>
+                </div>
+              </div>
+            {% endif %}
+          {% endfor %}
+        </div>
+
+        <!-- Message Input Form -->
+        <div class="form-container">
+          <form action="" id="message-form" method="POST">
+            {% csrf_token %}
+            <div class="input-wrapper">
+              <textarea 
+                id="msg" 
+                name="message" 
+                placeholder="Type your message..." 
+                required
+              ></textarea>
+              <button class="submit" type="submit">
+                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"></path>
+                </svg>
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+
+    <!-- Footer hint -->
+    <div class="chat-footer">
+      Press Enter to send • Shift+Enter for new line
+    </div>
+  </div>
+</div>
+
+<script>
+function scrollToBottom() {
+  var chatContainer = document.getElementById("chatContainer");
+  chatContainer.scrollTop = chatContainer.scrollHeight;
+}
+
+const websocketProtocol = window.location.protocol === "https:" ? "wss" : "ws";
+const wsEndpoint = `${websocketProtocol}://${window.location.host}/ws/notification/{{room_name}}/`;
+const socket = new WebSocket(wsEndpoint);
+
+document.getElementById('message-form').addEventListener('submit', function(event){
+  event.preventDefault();
+  const message = document.getElementById('msg').value;
+  socket.send(
+    JSON.stringify({
+      'message': message,
+      'room_name': '{{room_name}}',
+      'sender': '{{user}}',
+    })
+  )
+});
+
+// Response from consumer on the server
+socket.addEventListener("message", (event) => {
+  const data = JSON.parse(event.data);
+  console.log("Full Data: ", data);
+
+  const messageData = data.message;
+  console.log("Message Data: ", messageData);
+
+  var sender = messageData.sender;
+  var message = messageData.message;
+
+  // Empty the message input field after the message has been sent
+  if (sender == '{{user}}'){
+    document.getElementById('msg').value = '';
+  }
+
+  // Append the message to the chatbox
+  var messageDiv = document.querySelector('.message');
+  if (sender != '{{user}}') { // Assuming you have a variable `currentUser` to hold the current user's
+    name
+    messageDiv.innerHTML += '<div class="receive"><p style="color: #000;">' + message +
+    '<strong>-' + sender + '</strong></p></div>';
+  } else {
+    messageDiv.innerHTML += '<div class="send"><p style="color: #000;">' + message +
+    '</p></div>';
+  }
+  scrollToBottom();
+});
+
+socket.onopen = (event) => {
+  console.log("WebSocket connection opened!");
+};
+
+socket.onclose = (event) => {
+  console.log("WebSocket connection closed!");
+};
+
+// Allow Enter to send, Shift+Enter for new line
+document.getElementById('msg').addEventListener('keydown', function(e) {
+  if (e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault();
+    document.getElementById('message-form').dispatchEvent(new Event('submit'));
+  }
+});
+</script>
+
+<style>
+* {
+  padding: 0;
+  margin: 0;
+  box-sizing: border-box;
+}
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+}
+
+.parent {
+  min-height: 100vh;
+  background: linear-gradient(135deg, #0f172a 0%, #581c87 50%, #0f172a 100%);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 20px;
+  position: relative;
+}
+
+/* Background decorative blobs */
+.bg-decoration {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.bg-blob {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(80px);
+  opacity: 0.1;
+}
+
+.bg-blob-1 {
+  top: 10%;
+  left: 5%;
+  width: 300px;
+  height: 300px;
+  background: #a855f7;
+}
+
+.bg-blob-2 {
+  bottom: 10%;
+  right: 5%;
+  width: 400px;
+  height: 400px;
+  background: #3b82f6;
+}
+
+.bg-blob-3 {
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 250px;
+  height: 250px;
+  background: #ec4899;
+}
+
+.child-2 {
+  width: 100%;
+  max-width: 900px;
+  background: rgba(255, 255, 255, 0.95);
+  backdrop-filter: blur(20px);
+  border-radius: 24px;
+  box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+  overflow: hidden;
+  position: relative;
+  z-index: 10;
+}
+
+/* Header Styles */
+.chat-header {
+  background: linear-gradient(135deg, #4f46e5 0%, #9333ea 100%);
+  padding: 24px 30px;
+}
+
+.header-content {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.header-left {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.header-icon {
+  width: 48px;
+  height: 48px;
+  background: rgba(255, 255, 255, 0.2);
+  backdrop-filter: blur(10px);
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.header-icon svg {
+  width: 24px;
+  height: 24px;
+  color: white;
+}
+
+.chat-header h2 {
+  color: white;
+  font-size: 28px;
+  font-weight: 700;
+  margin: 0;
+}
+
+.online-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+  color: rgba(255, 255, 255, 0.8);
+  font-size: 14px;
+}
+
+.status-dot {
+  width: 8px;
+  height: 8px;
+  background: #4ade80;
+  border-radius: 50%;
+  animation: pulse 2s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.5; }
+}
+
+/* Chat Body */
+.chat-body-parent {
+  background: #f8fafc;
+  padding: 24px;
+}
+
+.chat-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+
+/* Messages Container */
+.message {
+  max-height: 500px;
+  overflow-y: auto;
+  padding: 0 8px 16px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+/* Custom Scrollbar */
+.message::-webkit-scrollbar {
+  width: 8px;
+}
+
+.message::-webkit-scrollbar-track {
+  background: #e2e8f0;
+  border-radius: 10px;
+}
+
+.message::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 10px;
+}
+
+.message::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
+}
+
+/* Message Wrappers */
+.message-wrapper {
+  display: flex;
+  animation: slideIn 0.3s ease-out;
+}
+
+@keyframes slideIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.message-sent {
+  justify-content: flex-end;
+}
+
+.message-received {
+  justify-content: flex-start;
+}
+
+/* Message Bubbles */
+.receive, .send {
+  max-width: 70%;
+  padding: 14px 20px;
+  border-radius: 20px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+  transition: all 0.2s ease;
+}
+
+.receive:hover, .send:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
+}
+
+.send {
+  background: linear-gradient(135deg, #4f46e5 0%, #9333ea 100%);
+  border-top-right-radius: 4px;
+}
+
+.send p {
+  color: white;
+  margin: 0;
+  word-wrap: break-word;
+  line-height: 1.5;
+}
+
+.receive {
+  background: white;
+  border: 1px solid #e2e8f0;
+  border-top-left-radius: 4px;
+}
+
+.receive p {
+  color: #1e293b;
+  margin: 0;
+  word-wrap: break-word;
+  line-height: 1.5;
+}
+
+.sender-name {
+  display: block;
+  margin-top: 8px;
+  font-size: 12px;
+  color: #4f46e5;
+  font-weight: 600;
+}
+
+/* Form Container */
+.form-container {
+  background: white;
+  border-top: 1px solid #e2e8f0;
+  padding: 24px;
+  margin: 0 -24px -24px -24px;
+}
+
+form {
+  display: flex;
+  width: 100%;
+}
+
+.input-wrapper {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+}
+
+textarea {
+  flex: 1;
+  padding: 14px 20px;
+  background: #f8fafc;
+  border: 2px solid #e2e8f0;
+  border-radius: 20px;
+  font-size: 15px;
+  font-family: inherit;
+  resize: none;
+  min-height: 50px;
+  max-height: 120px;
+  transition: all 0.2s ease;
+}
+
+textarea:focus {
+  outline: none;
+  border-color: #4f46e5;
+  background: white;
+}
+
+textarea::placeholder {
+  color: #94a3b8;
+}
+
+.submit {
+  width: 56px;
+  height: 56px;
+  background: linear-gradient(135deg, #4f46e5 0%, #9333ea 100%);
+  border: none;
+  border-radius: 20px;
+  color: white;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.2s ease;
+  box-shadow: 0 4px 12px rgba(79, 70, 229, 0.3);
+  flex-shrink: 0;
+}
+
+.submit:hover {
+  transform: scale(1.05);
+  box-shadow: 0 6px 16px rgba(79, 70, 229, 0.4);
+}
+
+.submit:active {
+  transform: scale(0.95);
+}
+
+.submit svg {
+  width: 22px;
+  height: 22px;
+}
+
+/* Footer */
+.chat-footer {
+  text-align: center;
+  padding: 12px;
+  color: #64748b;
+  font-size: 13px;
+  background: white;
+}
+
+/* Mobile Responsive */
+@media only screen and (max-width: 768px) {
+  .parent {
+    padding: 10px;
+  }
+
+  .child-2 {
+    max-width: 100%;
+    border-radius: 16px;
+  }
+
+  .chat-header {
+    padding: 20px;
+  }
+
+  .chat-header h2 {
+    font-size: 24px;
+  }
+
+  .chat-body-parent {
+    padding: 16px;
+  }
+
+  .message {
+    max-height: 400px;
+  }
+
+  .receive, .send {
+    max-width: 85%;
+  }
+
+  .form-container {
+    padding: 16px;
+  }
+
+  .input-wrapper {
+    gap: 12px;
+  }
+
+  .submit {
+    width: 48px;
+    height: 48px;
+  }
+}
+
+@media only screen and (max-width: 480px) {
+  .header-icon {
+    width: 40px;
+    height: 40px;
+  }
+
+  .header-icon svg {
+    width: 20px;
+    height: 20px;
+  }
+
+  .chat-header h2 {
+    font-size: 20px;
+  }
+
+  .message {
+    max-height: 350px;
+  }
+}
+</style>
+</body>
+</html>
